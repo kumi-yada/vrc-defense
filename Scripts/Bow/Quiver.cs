@@ -24,6 +24,11 @@ public class Quiver : UdonSharpBehaviour
         GameObject spawned = pool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
 
+        if (Networking.LocalPlayer != null)
+        {
+            Networking.SetOwner(Networking.LocalPlayer, spawned);
+        }
+
         Arrow arrow = spawned.GetComponent<Arrow>();
         if (Utilities.IsValid(arrow))
         {

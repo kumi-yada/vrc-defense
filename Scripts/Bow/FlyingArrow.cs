@@ -21,6 +21,14 @@ public class FlyingArrow : UdonSharpBehaviour
     private bool isInitialized = false;
     private bool hasHit = false;
 
+    private bool EnsureOwnership()
+    {
+        if (Networking.LocalPlayer == null) return true;
+        if (Networking.IsOwner(gameObject)) return true;
+        Networking.SetOwner(Networking.LocalPlayer, gameObject);
+        return Networking.IsOwner(gameObject);
+    }
+
     void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -28,6 +36,7 @@ public class FlyingArrow : UdonSharpBehaviour
 
     public void ApplyForce(Vector3 spawnPosition,Vector3 direction, float speed, VRCObjectPool pool)
     {
+        if (!EnsureOwnership()) return;
         if (rb == null) rb = GetComponent<Rigidbody>();
 
         isInitialized = false;
@@ -74,6 +83,9 @@ public class FlyingArrow : UdonSharpBehaviour
 
     private void OnHit(Collider other)
     {
+        if (!Networking.IsOwner(gameObject)) return;
+        if (hasHit) return;
+
         hasHit = true;
         rb.isKinematic = true;
         SendCustomEventDelayedSeconds(nameof(ReturnToPool), returnDelay);

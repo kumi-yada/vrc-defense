@@ -7,6 +7,7 @@ using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
+[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
 public class Bow : PlatformBehaviour
 {
     [SerializeField] private VRBowGrip vrBowGrip;
@@ -23,10 +24,9 @@ public class Bow : PlatformBehaviour
 
     void Start()
     {
-        SetLoaded(false);
-        SetPullDistance(0f);
-
         pickup = GetComponent<VRCPickup>();
+        bowVisuals.SetArrowActive(isLoaded);
+        bowVisuals.SetPullDistance(pullDistance);
 
         if (IsVR())
         {
@@ -49,8 +49,23 @@ public class Bow : PlatformBehaviour
         return pickup.IsHeld;
     }
 
+    private bool EnsureOwnership()
+    {
+        if (Networking.LocalPlayer == null) return true;
+        if (Networking.IsOwner(gameObject)) return true;
+        Networking.SetOwner(Networking.LocalPlayer, gameObject);
+        return Networking.IsOwner(gameObject);
+    }
+
     public void SetLoaded(bool loaded)
     {
+        if (!EnsureOwnership()) return;
+        if (isLoaded == loaded)
+        {
+            bowVisuals.SetArrowActive(isLoaded);
+            return;
+        }
+
         isLoaded = loaded;
         bowVisuals.SetArrowActive(isLoaded);
         RequestSerialization();
@@ -58,7 +73,16 @@ public class Bow : PlatformBehaviour
 
     public void SetPullDistance(float pull)
     {
-        pullDistance = Math.Max(pull, 0f);
+        if (!EnsureOwnership()) return;
+
+        var clampedPull = Math.Max(pull, 0f);
+        if (Mathf.Approximately(pullDistance, clampedPull))
+        {
+            bowVisuals.SetPullDistance(pullDistance);
+            return;
+        }
+
+        pullDistance = clampedPull;
         bowVisuals.SetPullDistance(pullDistance);
         RequestSerialization();
     }
@@ -93,6 +117,10 @@ public class Bow : PlatformBehaviour
 
     public override void OnPickup()
     {
+        if (Networking.LocalPlayer != null)
+        {
+            Networking.SetOwner(Networking.LocalPlayer, gameObject);
+        }
         pickup.pickupable = false;
     }
 
@@ -101,6 +129,7 @@ public class Bow : PlatformBehaviour
         pickup.pickupable = true;
         desktopGrip.StopCharging();
         vrBowGrip.Release();
+        SetLoaded(false);
         SetPullDistance(0f);
     }
 
@@ -120,13 +149,21 @@ public class Bow : PlatformBehaviour
 
     public void ShootArrow()
     {
+        if (!EnsureOwnership()) return;
+
         var force = pullDistance;
-        bowVisuals.SetPullDistance(0f);
         if (!isLoaded) return;
+
+        SetPullDistance(0f);
 
         if (force < minForceToShoot) return;
         GameObject spawned = arrowPool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
+
+        if (Networking.LocalPlayer != null)
+        {
+            Networking.SetOwner(Networking.LocalPlayer, spawned);
+        }
 
         var appliedForce = Mathf.Lerp(0f, arrowSpeed, force);
         var shootDir = vrBowGrip.gameObject.activeSelf ? (transform.position - vrBowGrip.transform.position).normalized : transform.forward;
