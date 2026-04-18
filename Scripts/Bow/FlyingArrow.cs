@@ -1,4 +1,5 @@
 ﻿
+using BestHTTP.SecureProtocol.Org.BouncyCastle.Ocsp;
 using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.Components;
@@ -16,10 +17,11 @@ public class FlyingArrow : UdonSharpBehaviour
     [UdonSynced] private Vector3 spawnPosition;
     [UdonSynced] private Vector3 direction;
     [UdonSynced] private float startSpeed;
+    [UdonSynced] private bool hasHit = false;
 
     private VRCObjectPool pool;
     private bool isInitialized = false;
-    private bool hasHit = false;
+    private GameObject hitObject;
 
     private bool EnsureOwnership()
     {
@@ -34,7 +36,67 @@ public class FlyingArrow : UdonSharpBehaviour
         rb = GetComponent<Rigidbody>();
     }
 
-    public void ApplyForce(Vector3 spawnPosition,Vector3 direction, float speed, VRCObjectPool pool)
+    public override void OnDeserialization()
+    {
+        Initialize();
+        if (hasHit)
+        {
+            rb.isKinematic = true;
+            if (hitObject != null)
+            {
+                transform.SetParent(hitObject.transform);
+            }
+        }
+    }
+
+    private void Initialize()
+    {
+        if (isInitialized) return;
+        if (rb == null) rb = GetComponent<Rigidbody>();
+
+        isInitialized = true;
+        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(direction));
+        rb.velocity = direction * startSpeed;
+    }
+
+    private void Update()
+    {
+        if (!hasHit)
+        {
+            if (rb != null && rb.velocity != Vector3.zero)
+            {
+                transform.rotation = Quaternion.LookRotation(rb.velocity);
+            }
+        }
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        OnHit(collision.collider);
+        hitObject = collision.gameObject;
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        OnHit(other);
+        hitObject = other.gameObject;
+    }
+
+    private void OnHit(Collider other)
+    {
+        if (!Networking.IsOwner(gameObject)) return;
+        if (hasHit) return;
+
+        hasHit = true;
+        rb.isKinematic = true;
+        Debug.Log("Hit: " + other.name);
+
+        // SendCustomEventDelayedSeconds(nameof(ReturnToPool), returnDelay);
+        ReturnToPool();
+        RequestSerialization();
+    }
+
+    public void ApplyForce(Vector3 spawnPosition, Vector3 direction, float speed, VRCObjectPool pool)
     {
         if (!EnsureOwnership()) return;
         if (rb == null) rb = GetComponent<Rigidbody>();
@@ -50,49 +112,7 @@ public class FlyingArrow : UdonSharpBehaviour
         Initialize();
     }
 
-    public override void OnDeserialization()
-    {
-        Initialize();
-    }
-
-    private void Initialize()
-    {
-        if (isInitialized) return;
-        if (rb == null) rb = GetComponent<Rigidbody>();
-
-        isInitialized = true;
-        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(direction));
-        rb.velocity = direction * startSpeed;
-    }
-
-    private void Update()
-    {
-        if (!hasHit && rb != null && rb.velocity != Vector3.zero)
-            transform.rotation = Quaternion.LookRotation(rb.velocity);
-    }
-
-    private void OnCollisionEnter(Collision collision)
-    {
-        OnHit(collision.collider);
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        OnHit(other);
-    }
-
-    private void OnHit(Collider other)
-    {
-        if (!Networking.IsOwner(gameObject)) return;
-        if (hasHit) return;
-
-        hasHit = true;
-        rb.isKinematic = true;
-        SendCustomEventDelayedSeconds(nameof(ReturnToPool), returnDelay);
-        Debug.Log("Hit: " + other.name);
-    }
-
-    public void ReturnToPool()
+    private void ReturnToPool()
     {
         if (pool != null)
         {

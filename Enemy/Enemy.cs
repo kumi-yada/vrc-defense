@@ -1,0 +1,58 @@
+﻿
+using UdonSharp;
+using UnityEngine;
+using UnityEngine.AI;
+using VRC.SDKBase;
+using VRC.Udon;
+
+public class Enemy : UdonSharpBehaviour
+{
+    [Header("Movement")]
+    public Transform target;
+    public float pathUpdateInterval = 0.25f;
+    public HurtBox hurtBox;
+
+    private NavMeshAgent _agent;
+    private float _pathUpdateTimer;
+
+    void Start()
+    {
+        _agent = GetComponent<NavMeshAgent>();
+    }
+
+    void Update()
+    {
+        if (Networking.IsOwner(gameObject))
+        {
+            UpdatePath();
+        }
+    }
+
+    private void UpdatePath()
+    {
+        if (target == null) return;
+
+        _pathUpdateTimer -= Time.deltaTime;
+        if (_pathUpdateTimer > 0f) return;
+
+        _pathUpdateTimer = pathUpdateInterval;
+        _agent.SetDestination(target.position);
+    }
+
+    public void Initialize(Transform spawnTransform, Transform newTarget)
+    {
+        transform.position = spawnTransform.position;
+        transform.rotation = spawnTransform.rotation;
+        target = newTarget;
+        _pathUpdateTimer = 0f;
+        if (hurtBox != null)
+        {
+            hurtBox.Reset();
+        }
+    }
+
+    public void OnDied()
+    {
+        gameObject.SetActive(false);
+    }
+}
