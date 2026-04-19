@@ -6,7 +6,7 @@ using UnityEngine.AI;
 using VRC.SDKBase;
 using VRC.Udon;
 
-public class Enemy : UdonSharpBehaviour
+public class SkeletonEnemy : UdonSharpBehaviour
 {
     [Header("Movement")]
     public Transform target;

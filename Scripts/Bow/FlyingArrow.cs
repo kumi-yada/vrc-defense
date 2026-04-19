@@ -6,7 +6,7 @@ using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+[UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
 public class FlyingArrow : UdonSharpBehaviour
 {
     [SerializeField] private int damage = 1;
@@ -42,10 +42,10 @@ public class FlyingArrow : UdonSharpBehaviour
         if (hasHit)
         {
             rb.isKinematic = true;
-            if (hitObject != null)
-            {
-                transform.SetParent(hitObject.transform);
-            }
+            // if (hitObject != null)
+            // {
+            //     transform.SetParent(hitObject.transform);
+            // }
         }
     }
 
@@ -98,7 +98,7 @@ public class FlyingArrow : UdonSharpBehaviour
 
     public void ApplyForce(Vector3 spawnPosition, Vector3 direction, float speed, VRCObjectPool pool)
     {
-        if (!EnsureOwnership()) return;
+        if (!Networking.IsOwner(gameObject)) return;
         if (rb == null) rb = GetComponent<Rigidbody>();
 
         isInitialized = false;

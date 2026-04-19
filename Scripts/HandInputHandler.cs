@@ -16,6 +16,11 @@ public class HandInputHandler : UdonSharpBehaviour
     private bool isLeftHandTriggered = false;
     private bool isRightHandTriggered = false;
 
+    public bool IsHandInside()
+    {
+        return isLeftHandTriggered || isRightHandTriggered;
+    }
+
     public override void InputGrab(bool value, UdonInputEventArgs args)
     {
         if (!Networking.IsOwner(gameObject) || !Networking.LocalPlayer.IsUserInVR()) return;

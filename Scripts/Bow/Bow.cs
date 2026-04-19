@@ -1,32 +1,36 @@
-﻿
-using System;
+﻿using System;
 using UdonSharp;
 using UnityEngine;
-using UnityEngine.Animations;
 using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+[UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
 public class Bow : PlatformBehaviour
 {
     [SerializeField] private VRBowGrip vrBowGrip;
     [SerializeField] private DesktopBowGrip desktopGrip;
     [SerializeField] private VRCObjectPool arrowPool;
     [SerializeField] private BowVisuals bowVisuals;
+    [SerializeField] private QuiverRoot quiverRoot;
     [SerializeField] private float minForceToShoot = 0.2f;
     [SerializeField] private float arrowSpeed = 30f;
+    [SerializeField] private HumanBodyBones stashBone = HumanBodyBones.Chest;
+    [SerializeField] private Transform stashOffset;
+    [SerializeField] private HandInputHandler stashHandler;
+    [SerializeField] private VRCObjectSync objectSync;
 
-    [UdonSynced] private bool isLoaded = false;
-    [UdonSynced] private float pullDistance = 0f;
+    [UdonSynced] private bool isStashed = true;
 
     private VRCPickup pickup;
 
     void Start()
     {
         pickup = GetComponent<VRCPickup>();
-        bowVisuals.SetArrowActive(isLoaded);
-        bowVisuals.SetPullDistance(pullDistance);
+        bowVisuals.SetArrowActive(false);
+        bowVisuals.SetPullDistance(0.0f);
+        pickup.pickupable = Networking.IsOwner(gameObject);
+        // objectSync.enabled = false;
 
         if (IsVR())
         {
@@ -44,6 +48,21 @@ public class Bow : PlatformBehaviour
         }
     }
 
+    public void SetActive(bool active)
+    {
+        gameObject.SetActive(active);
+        quiverRoot.gameObject.SetActive(active);
+
+        var owner = Networking.GetOwner(gameObject);
+        vrBowGrip.gameObject.SetActive(owner.IsUserInVR() && active);
+        desktopGrip.gameObject.SetActive(!owner.IsUserInVR() && active);
+
+        if (Networking.IsOwner(gameObject))
+        {
+            isStashed = true;
+        }
+    }
+
     public bool IsHeld()
     {
         return pickup.IsHeld;
@@ -52,50 +71,68 @@ public class Bow : PlatformBehaviour
     private bool EnsureOwnership()
     {
         if (Networking.LocalPlayer == null) return true;
-        if (Networking.IsOwner(gameObject)) return true;
-        Networking.SetOwner(Networking.LocalPlayer, gameObject);
         return Networking.IsOwner(gameObject);
     }
 
     public void SetLoaded(bool loaded)
     {
         if (!EnsureOwnership()) return;
-        if (isLoaded == loaded)
-        {
-            bowVisuals.SetArrowActive(isLoaded);
-            return;
-        }
-
-        isLoaded = loaded;
-        bowVisuals.SetArrowActive(isLoaded);
-        RequestSerialization();
+        bowVisuals.SetArrowActive(loaded);
     }
 
     public void SetPullDistance(float pull)
     {
         if (!EnsureOwnership()) return;
-
-        var clampedPull = Math.Max(pull, 0f);
-        if (Mathf.Approximately(pullDistance, clampedPull))
-        {
-            bowVisuals.SetPullDistance(pullDistance);
-            return;
-        }
-
-        pullDistance = clampedPull;
-        bowVisuals.SetPullDistance(pullDistance);
-        RequestSerialization();
-    }
-
-    public override void OnDeserialization()
-    {
-        bowVisuals.SetArrowActive(isLoaded);
-        bowVisuals.SetPullDistance(pullDistance);
+        bowVisuals.SetPullDistance(pull);
     }
 
     void Update()
     {
+        // objectSync.enabled = !isStashed;
+
+        if (isStashed)
+        {
+            var owner = Networking.GetOwner(gameObject);
+            var bonePos = owner.GetBonePosition(stashBone);
+            var boneRot = owner.GetBoneRotation(stashBone);
+            transform.SetPositionAndRotation(bonePos + stashOffset.localPosition, boneRot * stashOffset.localRotation);
+        }
+
+        if (!Networking.IsOwner(gameObject)) return;
+
+        if (!IsVR() && Input.GetKeyDown(KeyCode.T))
+        {
+            if (isStashed)
+            {
+                UnstashBow();
+            }
+            else
+            {
+                StashBow();
+            }
+        }
+
         UpdatePlatforms();
+    }
+
+    private void UnstashBow()
+    {
+        pickup.Drop();
+        isStashed = false;
+        var owner = Networking.GetOwner(gameObject);
+        var pos = owner.GetBonePosition(stashBone) + Vector3.forward;
+        var rot = owner.GetBoneRotation(stashBone);
+        transform.SetPositionAndRotation(pos, rot);
+        // objectSync.enabled = true;
+        RequestSerialization();
+    }
+
+    private void StashBow()
+    {
+        pickup.Drop();
+        isStashed = true;
+        // objectSync.enabled = false;
+        RequestSerialization();
     }
 
     protected override void UpdateEditor()
@@ -117,10 +154,7 @@ public class Bow : PlatformBehaviour
 
     public override void OnPickup()
     {
-        if (Networking.LocalPlayer != null)
-        {
-            Networking.SetOwner(Networking.LocalPlayer, gameObject);
-        }
+        isStashed = false;
         pickup.pickupable = false;
     }
 
@@ -129,9 +163,14 @@ public class Bow : PlatformBehaviour
         pickup.pickupable = true;
         desktopGrip.StopCharging();
         vrBowGrip.Release();
-        SetLoaded(false);
         SetPullDistance(0f);
+
+        if (!isStashed && stashHandler != null && stashHandler.IsHandInside())
+        {
+            StashBow();
+        }
     }
+
 
     public override void OnPickupUseDown()
     {
@@ -151,8 +190,8 @@ public class Bow : PlatformBehaviour
     {
         if (!EnsureOwnership()) return;
 
-        var force = pullDistance;
-        if (!isLoaded) return;
+        var force = bowVisuals.GetPullDistance();
+        if (!bowVisuals.IsLoaded()) return;
 
         SetPullDistance(0f);
 
@@ -160,10 +199,7 @@ public class Bow : PlatformBehaviour
         GameObject spawned = arrowPool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
 
-        if (Networking.LocalPlayer != null)
-        {
-            Networking.SetOwner(Networking.LocalPlayer, spawned);
-        }
+        Networking.SetOwner(Networking.GetOwner(gameObject), spawned);
 
         var appliedForce = Mathf.Lerp(0f, arrowSpeed, force);
         var shootDir = vrBowGrip.gameObject.activeSelf ? (transform.position - vrBowGrip.transform.position).normalized : transform.forward;

@@ -35,7 +35,7 @@ public class EnemySpawner : UdonSharpBehaviour
         if (enemyPrefab != null)
         {
             Transform spawnPoint = spawnPoints[Random.Range(0, spawnPoints.Length)];
-            Enemy enemy = enemyPrefab.GetComponent<Enemy>();
+            SkeletonEnemy enemy = enemyPrefab.GetComponent<SkeletonEnemy>();
             if (enemy != null)
             {
                 enemy.Initialize(spawnPoint, target);
