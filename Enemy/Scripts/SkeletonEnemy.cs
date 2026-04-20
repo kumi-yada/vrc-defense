@@ -26,7 +26,7 @@ public class SkeletonEnemy : UdonSharpBehaviour
     {
         if (Networking.IsOwner(gameObject) && !skeletonAnimation.IsSpawning())
         {
-            UpdatePath();
+            // UpdatePath();
             skeletonAnimation.SetWalking(_agent.velocity.magnitude > 0.1f);
         }
     }
@@ -34,11 +34,12 @@ public class SkeletonEnemy : UdonSharpBehaviour
     private void UpdatePath()
     {
         if (target == null) return;
+        if (_agent == null) _agent = GetComponent<NavMeshAgent>();
 
-        _pathUpdateTimer -= Time.deltaTime;
-        if (_pathUpdateTimer > 0f) return;
+        // _pathUpdateTimer -= Time.deltaTime;
+        // if (_pathUpdateTimer > 0f) return;
 
-        _pathUpdateTimer = pathUpdateInterval;
+        // _pathUpdateTimer = pathUpdateInterval;
         _agent.SetDestination(target.position);
     }
 
@@ -49,6 +50,7 @@ public class SkeletonEnemy : UdonSharpBehaviour
         target = newTarget;
         _pathUpdateTimer = 0f;
         skeletonAnimation.ResetAnimation();
+        UpdatePath();
         if (hurtBox != null)
         {
             hurtBox.Reset();

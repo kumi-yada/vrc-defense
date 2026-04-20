@@ -1,63 +1,55 @@
 ﻿
-using BestHTTP.SecureProtocol.Org.BouncyCastle.Ocsp;
 using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.Components;
+using VRC.SDK3.UdonNetworkCalling;
 using VRC.SDKBase;
 using VRC.Udon;
+using VRC.Udon.Common.Interfaces;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
+[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
 public class FlyingArrow : UdonSharpBehaviour
 {
-    [SerializeField] private int damage = 1;
     [SerializeField] private float returnDelay = 5f;
 
     private Rigidbody rb;
 
-    [UdonSynced] private Vector3 spawnPosition;
-    [UdonSynced] private Vector3 direction;
-    [UdonSynced] private float startSpeed;
-    [UdonSynced] private bool hasHit = false;
+    // [UdonSynced] private Vector3 spawnPosition;
+    // [UdonSynced] private Vector3 direction;
+    // [UdonSynced] private float startSpeed;
+    private bool hasHit = false;
 
     private VRCObjectPool pool;
-    private bool isInitialized = false;
-    private GameObject hitObject;
-
-    private bool EnsureOwnership()
-    {
-        if (Networking.LocalPlayer == null) return true;
-        if (Networking.IsOwner(gameObject)) return true;
-        Networking.SetOwner(Networking.LocalPlayer, gameObject);
-        return Networking.IsOwner(gameObject);
-    }
+    // private bool isInitialized = false;
+    // private GameObject hitObject;
 
     void Start()
     {
         rb = GetComponent<Rigidbody>();
     }
 
-    public override void OnDeserialization()
-    {
-        Initialize();
-        if (hasHit)
-        {
-            rb.isKinematic = true;
-            // if (hitObject != null)
-            // {
-            //     transform.SetParent(hitObject.transform);
-            // }
-        }
-    }
+    // public override void OnDeserialization()
+    // {
+    //     Initialize();
+    //     if (hasHit)
+    //     {
+    //         rb.isKinematic = true;
+    //         // if (hitObject != null)
+    //         // {
+    //         //     transform.SetParent(hitObject.transform);
+    //         // }
+    //     }
+    // }
 
-    private void Initialize()
-    {
-        if (isInitialized) return;
-        if (rb == null) rb = GetComponent<Rigidbody>();
+    // private void Initialize()
+    // {
+    //     if (isInitialized) return;
+    //     if (rb == null) rb = GetComponent<Rigidbody>();
 
-        isInitialized = true;
-        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(direction));
-        rb.velocity = direction * startSpeed;
-    }
+    //     isInitialized = true;
+    //     transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(direction));
+    //     rb.velocity = direction * startSpeed;
+    // }
 
     private void Update()
     {
@@ -73,43 +65,52 @@ public class FlyingArrow : UdonSharpBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         OnHit(collision.collider);
-        hitObject = collision.gameObject;
+        // hitObject = collision.gameObject;
     }
 
     private void OnTriggerEnter(Collider other)
     {
         OnHit(other);
-        hitObject = other.gameObject;
+        // hitObject = other.gameObject;
     }
 
     private void OnHit(Collider other)
     {
-        if (!Networking.IsOwner(gameObject)) return;
         if (hasHit) return;
-
         hasHit = true;
         rb.isKinematic = true;
-        Debug.Log("Hit: " + other.name);
 
+        if (!Networking.IsOwner(gameObject)) return;
+        Debug.Log("Hit: " + other.name);
         // SendCustomEventDelayedSeconds(nameof(ReturnToPool), returnDelay);
         ReturnToPool();
-        RequestSerialization();
     }
 
     public void ApplyForce(Vector3 spawnPosition, Vector3 direction, float speed, VRCObjectPool pool)
     {
         if (!Networking.IsOwner(gameObject)) return;
-        if (rb == null) rb = GetComponent<Rigidbody>();
 
-        isInitialized = false;
-        hasHit = false;
-        rb.isKinematic = false;
-        startSpeed = speed;
-        this.spawnPosition = spawnPosition;
-        this.direction = direction;
         this.pool = pool;
-        RequestSerialization();
-        Initialize();
+        SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Fire), spawnPosition, direction * speed);
+    }
+
+    [NetworkCallable]
+    public void Fire(Vector3 spawnPosition, Vector3 force)
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(force));
+        Debug.Log("Firing arrow from " + spawnPosition + " with force " + force);
+
+        this.force = force;
+        SendCustomEventDelayedFrames(nameof(Move), 1);
+    }
+
+    private Vector3 force;
+
+    public void Move()
+    {
+        rb.isKinematic = false;
+        rb.velocity = force;
     }
 
     private void ReturnToPool()

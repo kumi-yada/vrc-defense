@@ -5,7 +5,7 @@ using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
+[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
 public class Bow : PlatformBehaviour
 {
     [SerializeField] private VRBowGrip vrBowGrip;
@@ -18,7 +18,6 @@ public class Bow : PlatformBehaviour
     [SerializeField] private HumanBodyBones stashBone = HumanBodyBones.Chest;
     [SerializeField] private Transform stashOffset;
     [SerializeField] private HandInputHandler stashHandler;
-    [SerializeField] private VRCObjectSync objectSync;
 
     [UdonSynced] private bool isStashed = true;
 
@@ -30,7 +29,6 @@ public class Bow : PlatformBehaviour
         bowVisuals.SetArrowActive(false);
         bowVisuals.SetPullDistance(0.0f);
         pickup.pickupable = Networking.IsOwner(gameObject);
-        // objectSync.enabled = false;
 
         if (IsVR())
         {
@@ -68,28 +66,19 @@ public class Bow : PlatformBehaviour
         return pickup.IsHeld;
     }
 
-    private bool EnsureOwnership()
-    {
-        if (Networking.LocalPlayer == null) return true;
-        return Networking.IsOwner(gameObject);
-    }
-
     public void SetLoaded(bool loaded)
     {
-        if (!EnsureOwnership()) return;
+        if (!Networking.IsOwner(gameObject)) return;
         bowVisuals.SetArrowActive(loaded);
     }
 
     public void SetPullDistance(float pull)
     {
-        if (!EnsureOwnership()) return;
         bowVisuals.SetPullDistance(pull);
     }
 
     void Update()
     {
-        // objectSync.enabled = !isStashed;
-
         if (isStashed)
         {
             var owner = Networking.GetOwner(gameObject);
@@ -111,8 +100,6 @@ public class Bow : PlatformBehaviour
                 StashBow();
             }
         }
-
-        UpdatePlatforms();
     }
 
     private void UnstashBow()
@@ -120,10 +107,9 @@ public class Bow : PlatformBehaviour
         pickup.Drop();
         isStashed = false;
         var owner = Networking.GetOwner(gameObject);
-        var pos = owner.GetBonePosition(stashBone) + Vector3.forward;
         var rot = owner.GetBoneRotation(stashBone);
-        transform.SetPositionAndRotation(pos, rot);
-        // objectSync.enabled = true;
+        var pos = owner.GetBonePosition(stashBone) + rot * Vector3.forward;
+        transform.position = pos;
         RequestSerialization();
     }
 
@@ -131,25 +117,7 @@ public class Bow : PlatformBehaviour
     {
         pickup.Drop();
         isStashed = true;
-        // objectSync.enabled = false;
         RequestSerialization();
-    }
-
-    protected override void UpdateEditor()
-    {
-        if (Input.GetKeyDown(KeyCode.E))
-        {
-            SetLoaded(true);
-            pickup.orientation = VRC_Pickup.PickupOrientation.Any;
-            vrBowGrip.gameObject.SetActive(true);
-            vrBowGrip.Freeze();
-        }
-        else if (Input.GetKeyUp(KeyCode.E))
-        {
-            vrBowGrip.OnReleaseLeftHand();
-            vrBowGrip.gameObject.SetActive(false);
-            pickup.orientation = VRC_Pickup.PickupOrientation.Grip;
-        }
     }
 
     public override void OnPickup()
@@ -163,7 +131,6 @@ public class Bow : PlatformBehaviour
         pickup.pickupable = true;
         desktopGrip.StopCharging();
         vrBowGrip.Release();
-        SetPullDistance(0f);
 
         if (!isStashed && stashHandler != null && stashHandler.IsHandInside())
         {
@@ -174,28 +141,27 @@ public class Bow : PlatformBehaviour
 
     public override void OnPickupUseDown()
     {
-        if (IsVR()) return;
-        desktopGrip.StartCharging();
+        if (!Networking.IsOwner(gameObject) || IsVR()) return;
         SetLoaded(true);
+        desktopGrip.StartCharging();
     }
 
     public override void OnPickupUseUp()
     {
-        if (IsVR()) return;
+        if (!Networking.IsOwner(gameObject) || IsVR()) return;
         desktopGrip.StopCharging();
         ShootArrow();
     }
 
     public void ShootArrow()
     {
-        if (!EnsureOwnership()) return;
+        if (!Networking.IsOwner(gameObject)) return;
 
         var force = bowVisuals.GetPullDistance();
         if (!bowVisuals.IsLoaded()) return;
 
-        SetPullDistance(0f);
-
         if (force < minForceToShoot) return;
+
         GameObject spawned = arrowPool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
 

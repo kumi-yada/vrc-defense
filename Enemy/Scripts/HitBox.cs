@@ -4,6 +4,7 @@ using UnityEngine;
 using VRC.SDKBase;
 using VRC.Udon;
 
+[UdonBehaviourSyncMode(BehaviourSyncMode.Any)]
 public class HitBox : UdonSharpBehaviour
 {
     [Header("Damage")]

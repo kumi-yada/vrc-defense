@@ -6,42 +6,37 @@ using VRC.SDKBase;
 using VRC.Udon;
 using VRC.Udon.Common;
 
+[UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
 public class Arrow : UdonSharpBehaviour
 {
-    public HumanBodyBones trackedBone = HumanBodyBones.RightHand;
-
-    private VRCPlayerApi playerApi;
     private bool isInEditor;
     private VRCObjectPool pool;
 
-    void Start()
-    {
-        playerApi = Networking.LocalPlayer;
-        isInEditor = playerApi == null;
-    }
+    [UdonSynced] private int bone = -1001;
 
     public override void InputGrab(bool value, UdonInputEventArgs args)
     {
         if (value || isInEditor || !Networking.IsOwner(gameObject)) return;
-        if (args.handType == HandType.LEFT && trackedBone != HumanBodyBones.LeftHand) return;
-        if (args.handType == HandType.RIGHT && trackedBone != HumanBodyBones.RightHand) return;
+        if (args.handType == HandType.LEFT && bone != (int)HumanBodyBones.LeftHand) return;
+        if (args.handType == HandType.RIGHT && bone != (int)HumanBodyBones.RightHand) return;
         ReturnToQuiver();
     }
 
     void Update()
     {
-        if (isInEditor || !Networking.IsOwner(gameObject))
-            return;
+        if (isInEditor || bone == -1001) return;
 
-        Vector3 bonePos = playerApi.GetBonePosition(trackedBone);
-        Quaternion boneRot = playerApi.GetBoneRotation(trackedBone);
+        var owner = Networking.GetOwner(gameObject);
+        Vector3 bonePos = owner.GetBonePosition((HumanBodyBones)bone);
+        Quaternion boneRot = owner.GetBoneRotation((HumanBodyBones)bone);
         transform.SetPositionAndRotation(bonePos, boneRot);
     }
 
     public void Initialize(HumanBodyBones handBone, VRCObjectPool pool)
     {
-        trackedBone = handBone;
+        bone = (int)handBone;
         this.pool = pool;
+        RequestSerialization();
     }
 
     public void ReturnToQuiver()

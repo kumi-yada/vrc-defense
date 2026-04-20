@@ -60,7 +60,6 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 740422378450673555}
-  damage: 1
   returnDelay: 8
 --- !u!114 &740422378450673555
 MonoBehaviour:
@@ -81,7 +80,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 2
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: 708d27a3593c20bbc9b185bf64bc095c,
     type: 2}
   programSource: {fileID: 11400000, guid: 50ebfe42d6584c757a1585579771ddac, type: 2}
@@ -111,7 +110,7 @@ Rigidbody:
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
   m_UseGravity: 1
-  m_IsKinematic: 0
+  m_IsKinematic: 1
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
@@ -128,7 +127,7 @@ CapsuleCollider:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 16
+    m_Bits: 8208
   m_LayerOverridePriority: 0
   m_IsTrigger: 1
   m_ProvidesContacts: 0
@@ -180,7 +179,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 2
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: ab8de8cb612b6b702826775aad8d60d5,
     type: 2}
   programSource: {fileID: 11400000, guid: 9c4a56de30c42d3e8aedf306eb2da51d, type: 2}

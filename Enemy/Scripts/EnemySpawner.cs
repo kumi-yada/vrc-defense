@@ -1,11 +1,10 @@
-﻿
-using System.Net.Http.Headers;
-using UdonSharp;
+﻿using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
+[UdonBehaviourSyncMode(BehaviourSyncMode.None)]
 public class EnemySpawner : UdonSharpBehaviour
 {
     [SerializeField] private VRCObjectPool enemyPool;
@@ -21,6 +20,8 @@ public class EnemySpawner : UdonSharpBehaviour
 
     void Update()
     {
+        if (spawnInterval <= 0f) return;
+
         timer -= Time.deltaTime;
         if (timer <= 0f)
         {

@@ -14,7 +14,7 @@ public class BowVisuals : UdonSharpBehaviour
     [SerializeField] private SkinnedMeshRenderer bowMesh;
 
     [UdonSynced] private bool active;
-    [UdonSynced] private float pullDistance;
+    private float pullDistance;
 
     public bool IsLoaded()
     {
@@ -36,7 +36,6 @@ public class BowVisuals : UdonSharpBehaviour
     public void SetPullDistance(float pullDistance)
     {
         this.pullDistance = pullDistance;
-        RequestSerialization();
     }
 
     void Update()

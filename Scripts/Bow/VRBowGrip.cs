@@ -15,72 +15,40 @@ public class VRBowGrip : PlatformBehaviour
     [SerializeField] private float handYOffset = 0.1f;
     [SerializeField] private AimConstraint aimConstraint;
 
-    [UdonSynced] private Vector3 position;
-    [UdonSynced] private bool isPulling = false;
+    [UdonSynced] private int pullingBone = -1001;
 
-    private HumanBodyBones trackedBone = HumanBodyBones.LeftHand;
-    private Vector3 freezePosition = Vector3.zero;
-
-    private bool EnsureOwnership()
+    public bool IsPulling()
     {
-        if (Networking.LocalPlayer == null) return true;
-        if (Networking.IsOwner(gameObject)) return true;
-        Networking.SetOwner(Networking.LocalPlayer, gameObject);
-        return Networking.IsOwner(gameObject);
+        return pullingBone != -1001;
     }
 
     public override void OnDeserialization()
     {
-        aimConstraint.constraintActive = isPulling;
+        aimConstraint.constraintActive = IsPulling();
     }
 
     public void Update()
     {
-        if (isPulling)
+        if (IsPulling())
         {
-            var isOwner = Networking.IsOwner(gameObject);
-            if (isOwner)
-            {
-                if (freezePosition != Vector3.zero)
-                {
-                    position = freezePosition;
-                }
-                else
-                {
-                    var bonePos = Networking.LocalPlayer.GetBonePosition(trackedBone);
-                    var boneRot = Networking.LocalPlayer.GetBoneRotation(trackedBone);
-                    position = bonePos + boneRot * Vector3.up * handYOffset;
-                }
-                RequestSerialization();
-            }
+            var owner = Networking.GetOwner(gameObject);
+            var bonePos = owner.GetBonePosition((HumanBodyBones)pullingBone);
+            var boneRot = owner.GetBoneRotation((HumanBodyBones)pullingBone);
+            transform.position = bonePos + boneRot * Vector3.up * handYOffset;
 
-            transform.position = position;
-
-            if (isOwner)
-            {
-                var distance = Vector3.Distance(transform.position, followTarget.transform.position);
-                bow.SetPullDistance(distance / maxPullDistance);
-            }
+            var distance = Vector3.Distance(transform.position, followTarget.transform.position);
+            bow.SetPullDistance(distance / maxPullDistance);
         }
         else
         {
             transform.position = followTarget.transform.position;
+            bow.SetPullDistance(0.0f);
         }
-    }
-
-    public void Freeze()
-    {
-        if (!EnsureOwnership()) return;
-        isPulling = true;
-        aimConstraint.constraintActive = true;
-        freezePosition = followTarget.transform.position;
-        position = freezePosition;
-        RequestSerialization();
     }
 
     public void OnTriggerEnter(Collider other)
     {
-        if (!EnsureOwnership()) return;
+        if (!Networking.IsOwner(gameObject)) return;
         if (!other.name.ToLower().Contains("quiverarrow")) return;
         bow.SetLoaded(true);
         other.GetComponent<Arrow>().ReturnToQuiver();
@@ -98,17 +66,16 @@ public class VRBowGrip : PlatformBehaviour
 
     private void StartGrab(HumanBodyBones bone)
     {
-        if (isPulling || !bow.IsHeld()) return;
-        if (!EnsureOwnership()) return;
-        trackedBone = bone;
-        isPulling = true;
+        if (IsPulling() || !bow.IsHeld()) return;
+        if (!Networking.IsOwner(gameObject)) return;
+        pullingBone = (int)bone;
         aimConstraint.constraintActive = true;
         RequestSerialization();
     }
 
     public void OnReleaseLeftHand()
     {
-        if (trackedBone == HumanBodyBones.LeftHand && isPulling)
+        if (IsPulling() && (HumanBodyBones)pullingBone == HumanBodyBones.LeftHand)
         {
             ShootBow();
         }
@@ -116,7 +83,7 @@ public class VRBowGrip : PlatformBehaviour
 
     public void OnReleaseRightHand()
     {
-        if (trackedBone == HumanBodyBones.RightHand && isPulling)
+        if (IsPulling() && (HumanBodyBones)pullingBone == HumanBodyBones.RightHand)
         {
             ShootBow();
         }
@@ -130,11 +97,9 @@ public class VRBowGrip : PlatformBehaviour
 
     public void Release()
     {
-        if (!EnsureOwnership()) return;
-        isPulling = false;
-        freezePosition = Vector3.zero;
+        if (!Networking.IsOwner(gameObject)) return;
+        pullingBone = -1001;
         aimConstraint.constraintActive = false;
-        position = followTarget.transform.position;
         RequestSerialization();
     }
 }
