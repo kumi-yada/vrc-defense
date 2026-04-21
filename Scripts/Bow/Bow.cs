@@ -7,7 +7,7 @@ using VRC.SDKBase;
 using VRC.Udon;
 
 [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
-public class Bow : PlatformBehaviour
+public class Bow : SmartObjectSyncListener
 {
     [SerializeField] private VRBowGrip vrBowGrip;
     [SerializeField] private DesktopBowGrip desktopGrip;
@@ -42,6 +42,20 @@ public class Bow : PlatformBehaviour
             vrBowGrip.gameObject.SetActive(false);
             desktopGrip.gameObject.SetActive(true);
         }
+    }
+
+    public override void OnChangeState(SmartObjectSync s, int oldState, int newState)
+    {
+        if (s != sync) return;
+
+        if (newState >= SmartObjectSync.STATE_CUSTOM)
+        {
+            SetLoaded(false);
+        }
+    }
+
+    public override void OnChangeOwner(SmartObjectSync s, VRCPlayerApi oldOwner, VRCPlayerApi newOwner)
+    {
     }
 
     public void SetActive(bool active)
@@ -79,7 +93,7 @@ public class Bow : PlatformBehaviour
     {
         if (!Networking.IsOwner(gameObject)) return;
 
-        if (!IsVR() && Input.GetKeyDown(KeyCode.T))
+        if (!Networking.LocalPlayer.IsUserInVR() && Input.GetKeyDown(KeyCode.T))
         {
             if (sync.state >= SmartObjectSync.STATE_CUSTOM)
             {
@@ -129,14 +143,14 @@ public class Bow : PlatformBehaviour
 
     public override void OnPickupUseDown()
     {
-        if (!Networking.IsOwner(gameObject) || IsVR()) return;
+        if (!Networking.IsOwner(gameObject) || Networking.LocalPlayer.IsUserInVR()) return;
         SetLoaded(true);
         desktopGrip.StartCharging();
     }
 
     public override void OnPickupUseUp()
     {
-        if (!Networking.IsOwner(gameObject) || IsVR()) return;
+        if (!Networking.IsOwner(gameObject) || Networking.LocalPlayer.IsUserInVR()) return;
         desktopGrip.StopCharging();
         ShootArrow();
     }

@@ -91,7 +91,17 @@ public class FlyingArrow : UdonSharpBehaviour
         if (!Networking.IsOwner(gameObject)) return;
 
         this.pool = pool;
-        SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Fire), spawnPosition, direction * speed);
+        this.force = direction * speed;
+        this.spawn = spawnPosition;
+        SendCustomEventDelayedFrames(nameof(FireDelayed), 1);
+    }
+
+    private Vector3 force;
+    private Vector3 spawn;
+
+    public void FireDelayed()
+    {
+        SendCustomNetworkEvent(NetworkEventTarget.All, nameof(Fire), spawn, force);
     }
 
     [NetworkCallable]
@@ -99,16 +109,6 @@ public class FlyingArrow : UdonSharpBehaviour
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
         transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(force));
-        Debug.Log("Firing arrow from " + spawnPosition + " with force " + force);
-
-        this.force = force;
-        SendCustomEventDelayedFrames(nameof(Move), 1);
-    }
-
-    private Vector3 force;
-
-    public void Move()
-    {
         rb.isKinematic = false;
         rb.velocity = force;
     }
