@@ -1,4 +1,5 @@
 ﻿using System;
+using MMMaellon;
 using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.Components;
@@ -13,13 +14,9 @@ public class Bow : PlatformBehaviour
     [SerializeField] private VRCObjectPool arrowPool;
     [SerializeField] private BowVisuals bowVisuals;
     [SerializeField] private QuiverRoot quiverRoot;
+    [SerializeField] private SmartObjectSync sync;
     [SerializeField] private float minForceToShoot = 0.2f;
     [SerializeField] private float arrowSpeed = 30f;
-    [SerializeField] private HumanBodyBones stashBone = HumanBodyBones.Chest;
-    [SerializeField] private Transform stashOffset;
-    [SerializeField] private HandInputHandler stashHandler;
-
-    [UdonSynced] private bool isStashed = true;
 
     private VRCPickup pickup;
 
@@ -30,7 +27,8 @@ public class Bow : PlatformBehaviour
         bowVisuals.SetPullDistance(0.0f);
         pickup.pickupable = Networking.IsOwner(gameObject);
 
-        if (IsVR())
+        var owner = Networking.GetOwner(gameObject);
+        if (owner.IsUserInVR())
         {
             pickup.AutoHold = VRC_Pickup.AutoHoldMode.No;
             pickup.orientation = VRC_Pickup.PickupOrientation.Any;
@@ -57,13 +55,13 @@ public class Bow : PlatformBehaviour
 
         if (Networking.IsOwner(gameObject))
         {
-            isStashed = true;
+            StashBow();
         }
     }
 
     public bool IsHeld()
     {
-        return pickup.IsHeld;
+        return sync.IsHeld();
     }
 
     public void SetLoaded(bool loaded)
@@ -79,19 +77,11 @@ public class Bow : PlatformBehaviour
 
     void Update()
     {
-        if (isStashed)
-        {
-            var owner = Networking.GetOwner(gameObject);
-            var bonePos = owner.GetBonePosition(stashBone);
-            var boneRot = owner.GetBoneRotation(stashBone);
-            transform.SetPositionAndRotation(bonePos + stashOffset.localPosition, boneRot * stashOffset.localRotation);
-        }
-
         if (!Networking.IsOwner(gameObject)) return;
 
         if (!IsVR() && Input.GetKeyDown(KeyCode.T))
         {
-            if (isStashed)
+            if (sync.state >= SmartObjectSync.STATE_CUSTOM)
             {
                 UnstashBow();
             }
@@ -104,38 +94,36 @@ public class Bow : PlatformBehaviour
 
     private void UnstashBow()
     {
-        pickup.Drop();
-        isStashed = false;
+        sync.TeleportTo(transform.position, transform.rotation, Vector3.zero, Vector3.zero);
+        SendCustomEventDelayedFrames(nameof(PositionInFront), 1);
+    }
+
+    public void PositionInFront()
+    {
         var owner = Networking.GetOwner(gameObject);
-        var rot = owner.GetBoneRotation(stashBone);
-        var pos = owner.GetBonePosition(stashBone) + rot * Vector3.forward;
-        transform.position = pos;
-        RequestSerialization();
+        var chestPos = owner.GetBonePosition(HumanBodyBones.Chest);
+        var chestRot = owner.GetBoneRotation(HumanBodyBones.Chest);
+        var pos = chestPos + chestRot * Vector3.forward;
+        sync.TeleportTo(pos, chestRot, Vector3.zero, Vector3.zero);
     }
 
     private void StashBow()
     {
-        pickup.Drop();
-        isStashed = true;
-        RequestSerialization();
+        var owner = Networking.GetOwner(gameObject);
+        var pos = owner.GetBonePosition(HumanBodyBones.Chest);
+        sync.TeleportTo(pos, transform.rotation, Vector3.zero, Vector3.zero);
     }
 
     public override void OnPickup()
     {
-        isStashed = false;
-        pickup.pickupable = false;
+        sync.DisablePickupable();
     }
 
     public override void OnDrop()
     {
-        pickup.pickupable = true;
+        sync.EnablePickupable();
         desktopGrip.StopCharging();
         vrBowGrip.Release();
-
-        if (!isStashed && stashHandler != null && stashHandler.IsHandInside())
-        {
-            StashBow();
-        }
     }
 
 
