@@ -3,6 +3,7 @@ using System;
 using UdonSharp;
 using UnityEngine;
 using UnityEngine.AI;
+using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
 
@@ -13,9 +14,13 @@ public class SkeletonEnemy : UdonSharpBehaviour
     public float pathUpdateInterval = 0.25f;
     public HurtBox hurtBox;
     public SkeletonAnimation skeletonAnimation;
+    public float deathCleanUpTime = 4f;
 
     private NavMeshAgent _agent;
     private float _pathUpdateTimer;
+    private bool isDead = false;
+    private float deathTimer = 0f;
+    private VRCObjectPool pool;
 
     void Start()
     {
@@ -28,6 +33,15 @@ public class SkeletonEnemy : UdonSharpBehaviour
         {
             // UpdatePath();
             skeletonAnimation.SetWalking(_agent.velocity.magnitude > 0.1f);
+        }
+
+        if (isDead)
+        {
+            deathTimer -= Time.deltaTime;
+            if (deathTimer <= 0f)
+            {
+                CleanUp();
+            }
         }
     }
 
@@ -43,10 +57,11 @@ public class SkeletonEnemy : UdonSharpBehaviour
         _agent.SetDestination(target.position);
     }
 
-    public void Initialize(Transform spawnTransform, Transform newTarget)
+    public void Initialize(Transform spawnTransform, Transform newTarget, VRCObjectPool objectPool)
     {
         transform.position = spawnTransform.position;
         transform.rotation = spawnTransform.rotation;
+        pool = objectPool;
         target = newTarget;
         _pathUpdateTimer = 0f;
         skeletonAnimation.ResetAnimation();
@@ -59,7 +74,33 @@ public class SkeletonEnemy : UdonSharpBehaviour
 
     public void OnDied()
     {
-        gameObject.SetActive(false);
-        skeletonAnimation.Died();
+        CleanUp();
+        // skeletonAnimation.Died();
+        // _agent.isStopped = true;
+        // deathTimer = deathCleanUpTime;
+        // isDead = true;
+    }
+
+    public void CleanUp()
+    {
+        if (pool != null && Networking.IsOwner(gameObject))
+        {
+            pool.Return(gameObject);
+        }
+    }
+
+    public void OnTriggerEnter(Collider other)
+    {
+        if (!Networking.IsOwner(gameObject)) return;
+
+        if (other.name.Contains("Gate"))
+        {
+            var gate = other.GetComponent<Gate>();
+            if (gate != null)
+            {
+                gate.TakeDamage(10);
+                CleanUp();
+            }
+        }
     }
 }
