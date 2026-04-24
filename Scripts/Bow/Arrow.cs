@@ -34,6 +34,8 @@ public class Arrow : UdonSharpBehaviour
 
     public void Initialize(HumanBodyBones handBone, VRCObjectPool pool)
     {
+        if (!Networking.IsOwner(gameObject)) return;
+
         bone = (int)handBone;
         this.pool = pool;
         RequestSerialization();

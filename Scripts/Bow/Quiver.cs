@@ -21,6 +21,8 @@ public class Quiver : UdonSharpBehaviour
 
     private void SpawnForHand(HumanBodyBones hand)
     {
+        if (!Networking.IsOwner(gameObject)) return;
+
         GameObject spawned = pool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
 

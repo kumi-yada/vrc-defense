@@ -167,8 +167,6 @@ public class Bow : SmartObjectSyncListener
         GameObject spawned = arrowPool.TryToSpawn();
         if (!Utilities.IsValid(spawned)) return;
 
-        Networking.SetOwner(Networking.GetOwner(gameObject), spawned);
-
         var appliedForce = Mathf.Lerp(0f, arrowSpeed, force);
         var shootDir = vrBowGrip.gameObject.activeSelf ? (transform.position - vrBowGrip.transform.position).normalized : transform.forward;
         spawned.GetComponent<FlyingArrow>().ApplyForce(transform.position, shootDir, appliedForce, arrowPool);

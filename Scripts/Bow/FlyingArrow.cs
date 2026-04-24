@@ -108,8 +108,8 @@ public class FlyingArrow : UdonSharpBehaviour
     public void Fire(Vector3 spawnPosition, Vector3 force)
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
-        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(force));
         rb.isKinematic = false;
+        transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(force));
         rb.velocity = force;
     }
 
