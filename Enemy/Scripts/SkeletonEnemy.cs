@@ -49,6 +49,7 @@ public class SkeletonEnemy : UdonSharpBehaviour
     {
         if (target == null) return;
         if (_agent == null) _agent = GetComponent<NavMeshAgent>();
+        if (_agent == null || !_agent.isOnNavMesh) return;
 
         // _pathUpdateTimer -= Time.deltaTime;
         // if (_pathUpdateTimer > 0f) return;
@@ -59,10 +60,18 @@ public class SkeletonEnemy : UdonSharpBehaviour
 
     public void Initialize(Transform spawnTransform, Transform newTarget, VRCObjectPool objectPool)
     {
-        transform.position = spawnTransform.position;
-        transform.rotation = spawnTransform.rotation;
         pool = objectPool;
         target = newTarget;
+        _agent = GetComponent<NavMeshAgent>();
+
+        transform.rotation = spawnTransform.rotation;
+
+        if (_agent == null || !_agent.Warp(spawnTransform.position))
+        {
+            transform.position = spawnTransform.position;
+            Debug.LogWarning("[SkeletonEnemy] Spawn point is not on the NavMesh: " + spawnTransform.name);
+        }
+
         _pathUpdateTimer = 0f;
         skeletonAnimation.ResetAnimation();
         UpdatePath();
