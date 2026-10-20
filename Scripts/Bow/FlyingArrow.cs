@@ -18,6 +18,7 @@ public class FlyingArrow : UdonSharpBehaviour
     // [UdonSynced] private Vector3 direction;
     // [UdonSynced] private float startSpeed;
     private bool hasHit = false;
+    private bool isReturned = false;
 
     private VRCObjectPool pool;
     // private bool isInitialized = false;
@@ -108,16 +109,19 @@ public class FlyingArrow : UdonSharpBehaviour
     public void Fire(Vector3 spawnPosition, Vector3 force)
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
+        hasHit = false;
+        isReturned = false;
         rb.isKinematic = false;
         transform.SetPositionAndRotation(spawnPosition, Quaternion.LookRotation(force));
         rb.velocity = force;
+        SendCustomEventDelayedSeconds(nameof(ReturnToPool), returnDelay);
     }
 
-    private void ReturnToPool()
+    public void ReturnToPool()
     {
-        if (pool != null)
-        {
-            pool.Return(gameObject);
-        }
+        if (isReturned) return;
+        if (pool == null || !Networking.IsOwner(gameObject)) return;
+        isReturned = true;
+        pool.Return(gameObject);
     }
 }
